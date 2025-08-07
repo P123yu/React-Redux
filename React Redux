@@ -1,0 +1,197 @@
+
+
+// UserAction.js ===========================================================================
+
+
+
+import axios from "axios";
+
+const API_URL = "https://67c35ac91851890165aedae8.mockapi.io/crud";
+
+export const getUsers = () => {
+  return (dispatch) => {
+    axios
+      .get(API_URL)
+      .then((response) => {
+        dispatch({ type: "GET", payload: response.data });
+      })
+      .catch((error) => {
+        alert(`Failed to fetch users: ${error.message}`);
+      });
+  };
+};
+
+export const createUser = (userData) => {
+  return (dispatch) => {
+    axios
+      .post(API_URL, userData)
+      .then((response) => {
+        dispatch({ type: "CREATE", payload: response.data });
+      })
+      .catch((error) => {
+        alert(`Failed to create user: ${error.message}`);
+      });
+  };
+};
+
+export const updateUser = (userId, userData) => {
+  return (dispatch, getState) => {
+    const users = getState().users;
+    const user = users.find((u) => u.id === userId);
+    if (!user) {
+      alert("User not found");
+      return;
+    }
+    axios
+      .put(`${API_URL}/${userId}`, userData)
+      .then((response) => {
+        dispatch({ type: "UPDATE", payload: response.data });
+      })
+      .catch((error) => {
+        alert(`Failed to update user: ${error.message}`);
+      });
+  };
+};
+
+export const deleteUser = (userId) => {
+  return (dispatch) => {
+    axios
+      .delete(`${API_URL}/${userId}`)
+      .then(() => {
+        dispatch({ type: "DELETE", payload: userId });
+      })
+      .catch((error) => {
+        alert(`Failed to delete user: ${error.message}`);
+      });
+  };
+};
+
+
+// userReducer.js ===============================================================================
+
+
+
+const initialState = {
+  users: [],
+};
+
+const userReducer = (state = initialState, action) => {
+  switch (action.type) {
+    case "GET":
+      return {
+        ...state,
+        users: action.payload,
+      };
+    case "CREATE":
+      return {
+        ...state,
+        users: [...state.users, action.payload],
+      };
+    case "UPDATE":
+      return {
+        ...state,
+        users: state.users.map((user) =>
+          user.id === action.payload.id ? action.payload : user
+        ),
+      };
+    case "DELETE":
+      return {
+        ...state,
+        users: state.users.filter((user) => user.id !== action.payload),
+      };
+
+    default:
+      return state;
+  }
+};
+
+export default userReducer;
+
+
+// store.js ==================================================================================
+
+
+import { applyMiddleware, createStore } from "redux";
+import { composeWithDevTools } from "redux-devtools-extension";
+import { thunk } from "redux-thunk";
+import userReducer from "./reducer/userReducer";
+
+const store = createStore(
+  userReducer,
+  composeWithDevTools(applyMiddleware(thunk))
+);
+
+export default store;
+
+
+
+// App.jsx ====================================================================================
+
+
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  createUser,
+  deleteUser,
+  getUsers,
+  updateUser,
+} from "./redux/action/UserAction";
+
+const App = () => {
+  const { users } = useSelector((state) => ({ users: state.users }));
+
+  const dispatch = useDispatch();
+
+  const [formData, setFormData] = useState({
+    id: "",
+    name: "",
+    city: "",
+  });
+
+  useEffect(() => {
+    dispatch(getUsers());
+  }, [dispatch]);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleCreateUser = () => {
+    dispatch(createUser(formData));
+    // setFormData({ id: "", name: "", city: "" });
+  };
+
+  const handleUpdateUser = () => {
+    dispatch(updateUser(formData.id, formData));
+    // setFormData({ id: "", name: "", city: "" });
+  };
+
+  const handleDeleteUser = (userId) => {
+    dispatch(deleteUser(userId));
+  };
+
+  return (
+    <div style={{ padding: "20px", fontFamily: "Arial" }}>
+      <h1>User Management App</h1>
+      <ul>
+        {users.map((user) => (
+          <li key={user.id}>
+            {user.name} {user.city}
+            <button onClick={() => handleDeleteUser(user.id)}  style={{ marginLeft: "10px" }}> Delete </button>
+          </li>
+        ))}
+      </ul>
+
+      <h2>Create New User</h2>
+     
+      <input type="text" name="id" value={formData.id} onChange={handleInputChange} placeholder="User ID" style={{ marginRight: "10px" }} />
+      <input type="text" name="name" value={formData.name} onChange={handleInputChange} placeholder="User Name" style={{ marginRight: "10px" }} />
+      <input type="text" name="city" value={formData.city} onChange={handleInputChange} placeholder="City" style={{ marginRight: "10px" }} />
+
+      <button onClick={handleUpdateUser}>Update User</button>
+    </div>
+  );
+};
+
+export default App;
